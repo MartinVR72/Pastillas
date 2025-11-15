@@ -1,0 +1,92 @@
+{
+  "meds": {
+    "med_mi0aazvmjpakq": {
+      "id": "med_mi0aazvmjpakq",
+      "name": "Omeprazol 40 mg",
+      "dose": "1 Comprimido",
+      "notes": "Tomar media hora antes de las comidas para que haga mejor efecto.",
+      "freqDays": 1,
+      "startDate": "2025-11-15",
+      "times": [
+        "08:00",
+        "21:30"
+      ],
+      "active": true
+    },
+    "med_mi0ack81655ol": {
+      "id": "med_mi0ack81655ol",
+      "name": "Hidroferol 0,266 mg",
+      "dose": "1 Comprimido",
+      "notes": "Tomar con comida grasa para que se absorba mejor.",
+      "freqDays": 15,
+      "startDate": "2025-11-13",
+      "times": [
+        "21:30"
+      ],
+      "active": true
+    },
+    "med_mi0adpcgexy4m": {
+      "id": "med_mi0adpcgexy4m",
+      "name": "Natecal D 1500 mg",
+      "dose": "1 Comprimido",
+      "notes": "Después de comer",
+      "freqDays": 1,
+      "startDate": "2025-11-14",
+      "times": [
+        "21:30"
+      ],
+      "active": true
+    },
+    "med_mi0aeorhtnhqu": {
+      "id": "med_mi0aeorhtnhqu",
+      "name": "Bisoprolol 2,5 mg",
+      "dose": "1 Comprimido",
+      "notes": "Por la noche es solo media dosis",
+      "freqDays": 1,
+      "startDate": "2025-11-14",
+      "times": [
+        "08:00",
+        "21:30"
+      ],
+      "active": true
+    },
+    "med_1763232239629_tmsbe": {
+      "id": "med_1763232239629_tmsbe",
+      "name": "Ursobilane 500 mg",
+      "dose": "1 Comprimido",
+      "freqDays": 1,
+      "times": [
+        "8:00",
+        "21:30"
+      ],
+      "startDate": "2025-11-14",
+      "notes": "Después de las comidas",
+      "active": true
+    },
+    "med_1763233473600_yf8vz": {
+      "id": "med_1763233473600_yf8vz",
+      "name": "Ramipril Hidroclorotiazida 5 mg / 25 mg",
+      "dose": "1 Comprimido",
+      "freqDays": 1,
+      "times": [
+        "8:00"
+      ],
+      "startDate": "2025-11-14",
+      "notes": "Solo se toma en el desayuno.",
+      "active": true
+    },
+    "med_1763233712514_vyqjj": {
+      "id": "med_1763233712514_vyqjj",
+      "name": "Optovite B12 1000 microgramos",
+      "dose": "1 ampolla bebible",
+      "freqDays": 7,
+      "times": [
+        "21:30"
+      ],
+      "startDate": "2025-11-13",
+      "notes": "Sin notas",
+      "active": true
+    }
+  },
+  "intakesByDate": {}
+}

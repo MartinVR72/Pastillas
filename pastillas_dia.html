@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PASTILLAS — Día</title>
+  <style>
+    :root{
+      --bg:#0f1216;--fg:#e6e9ef;--muted:#9aa3af;--card:#171b21;--border:#2a3038;--accent:#4da3ff;--accent-2:#36d399;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--fg);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Arial,sans-serif
+    }
+    .wrap{max-width:900px;margin:24px auto;padding:0 16px}
+    h1{font-size:1.3rem;margin:0 0 4px}
+    .sub{color:var(--muted);margin:0 0 16px;font-size:.9rem}
+
+    .panel{
+      margin-top:8px;
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:12px;
+    }
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .chip{
+      border:1px solid var(--border);
+      border-radius:999px;
+      padding:6px 10px;
+      color:var(--muted);
+      font-size:.85rem;
+    }
+    button{
+      background:#0c0f13;
+      color:var(--fg);
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:8px 12px;
+      cursor:pointer;
+      font-size:.9rem;
+    }
+    button:hover{border-color:var(--accent)}
+    button.small{font-size:.8rem;padding:4px 8px}
+    button.ghost{background:transparent}
+    button.danger{border-color:#f97373;color:#fecaca}
+
+    .section-title{
+      font-size:.95rem;
+      margin:12px 0 6px;
+      font-weight:600;
+    }
+
+    .dose-list{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+    .dose-item{
+      display:flex;
+      gap:8px;
+      align-items:flex-start;
+      padding:6px 8px;
+      border-radius:8px;
+      border:1px solid var(--border);
+      background:#10141b;
+      font-size:.9rem;
+    }
+    .dose-label{flex:1}
+    .dose-time{
+      font-weight:600;
+      margin-right:6px;
+    }
+    .dose-med{
+      font-weight:600;
+    }
+    .dose-extra{
+      font-size:.8rem;
+      color:var(--muted);
+      margin-top:2px;
+    }
+
+    .prn-note{font-size:.8rem;color:var(--muted);margin-top:4px}
+    .empty{margin-top:8px;color:var(--muted);font-size:.9rem}
+    .debug{margin-top:8px;font-size:.8rem;color:#7dd3fc}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>PASTILLAS — Día</h1>
+    <p class="sub" id="subtitle"></p>
+
+    <div class="panel">
+      <div class="row">
+        <button id="btn-back">← Volver al calendario</button>
+        <span class="chip" id="chip-date">Fecha: —</span>
+        <span class="chip" id="chip-prog">Programadas: 0</span>
+        <span class="chip" id="chip-taken">Tomadas: 0</span>
+        <button id="btn-reset" class="ghost small danger" style="margin-left:auto;">Resetear este día</button>
+      </div>
+
+      <div id="section-prog">
+        <div class="section-title">Medicamentos con pauta (frecuencia)</div>
+        <div id="dose-list" class="dose-list"></div>
+        <div id="prog-empty" class="empty">No hay medicamentos con pauta definidos.</div>
+      </div>
+
+      <div id="section-prn" style="margin-top:12px;">
+        <div class="section-title">Medicamentos a demanda</div>
+        <div id="prn-list" class="dose-list"></div>
+        <div id="prn-empty" class="empty">No hay medicamentos definidos como “a demanda”.</div>
+        <div class="prn-note">
+          Marca si has tomado hoy algún medicamento a demanda para que quede registrado.
+        </div>
+      </div>
+
+      <div id="debug-info" class="debug"></div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'MEDAPP_DATA_V4';
+
+  function loadData(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return { meds:{}, intakesByDate:{} };
+      const data = JSON.parse(raw);
+      if(!data.meds) data.meds = {};
+      if(!data.intakesByDate) data.intakesByDate = {};
+      return data;
+    }catch(e){
+      return { meds:{}, intakesByDate:{} };
+    }
+  }
+
+  function saveData(data){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  function diso(d){
+    const y = d.getFullYear();
+    const m = String(d.getMonth()+1).padStart(2,'0');
+    const dd = String(d.getDate()).padStart(2,'0');
+    return `${y}-${m}-${dd}`;
+  }
+
+  function parseIso(iso){
+    const parts = (iso || '').split('-').map(Number);
+    if(parts.length !== 3 || isNaN(parts[0])) return new Date();
+    return new Date(parts[0], parts[1]-1, parts[2]);
+  }
+
+  function diffDays(aIso, bIso){
+    const a = parseIso(aIso);
+    const b = parseIso(bIso);
+    const ms = b - a;
+    return Math.round(ms / 86400000);
+  }
+
+  function compareIso(a, b){
+    if(a < b) return -1;
+    if(a > b) return 1;
+    return 0;
+  }
+
+  function addDaysIso(iso, days){
+    const d = parseIso(iso);
+    d.setDate(d.getDate() + days);
+    return diso(d);
+  }
+
+  function formatDateHuman(iso){
+    const d = parseIso(iso);
+    const dd = String(d.getDate()).padStart(2,'0');
+    const mm = String(d.getMonth()+1).padStart(2,'0');
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+
+  function formatFreq(freqDays){
+    if(freqDays <= 0) return 'a demanda';
+    if(freqDays === 1) return 'cada día';
+    return 'cada ' + freqDays + ' días';
+  }
+
+  // Última toma (taken=true) ON o ANTES de dateIso, respetando startDate
+  function lastTakenOnOrBefore(dateIso, med, db){
+    const intakes = db.intakesByDate || {};
+    const medId = med.id;
+    if(!medId) return null;
+    const start = med.startDate || null;
+    let best = null;
+    for(const [d, list] of Object.entries(intakes)){
+      if(compareIso(d, dateIso) > 0) continue;
+      if(start && compareIso(d, start) < 0) continue;
+      for(const rec of list){
+        if(!rec.taken) continue;
+        if(rec.medId !== medId) continue;
+        if(!best || compareIso(d, best) > 0){
+          best = d;
+        }
+      }
+    }
+    return best;
+  }
+
+  // ¿Debe aparecer este medicamento como "programado" en dateIso?
+  function isDueOnDate(med, dateIso, db){
+    const freqDays = med.freqDays || 0;
+    if(freqDays <= 0) return false;
+    const start = med.startDate || null;
+    if(!start) return false;
+    if(compareIso(dateIso, start) < 0) return false;
+
+    const last = lastTakenOnOrBefore(dateIso, med, db);
+
+    if(!last){
+      if(freqDays === 1){
+        // Diario: desde la fecha de inicio
+        return compareIso(dateIso, start) >= 0;
+      }else{
+        // Frecuencia >1: primera vez a partir de inicio + frecuencia
+        const firstDue = addDaysIso(start, freqDays);
+        return compareIso(dateIso, firstDue) >= 0;
+      }
+    }
+
+    // El mismo día de la última toma aparece para ver el check.
+    if(compareIso(dateIso, last) === 0) return true;
+
+    const nextDue = addDaysIso(last, freqDays);
+    return compareIso(dateIso, nextDue) >= 0;
+  }
+
+  // Mapa para mostrar "última toma" y "próxima estimada" en el texto
+  function computePautaMap(db){
+    const map = {};
+    const meds = db.meds || {};
+    for(const id in meds){
+      const med = meds[id];
+      if(!med) continue;
+      const freqDays = med.freqDays || 0;
+      const lastOverall = lastTakenOnOrBefore('9999-12-31', med, db);
+      let nextDue = null;
+      if(freqDays > 0){
+        if(lastOverall){
+          // Hay alguna toma registrada: siguiente = última + frecuencia
+          nextDue = addDaysIso(lastOverall, freqDays);
+        }else if(med.startDate){
+          // Nunca se ha tomado aún:
+          if(freqDays === 1){
+            // Diario: primer día ya es día objetivo
+            nextDue = med.startDate;
+          }else{
+            // Frecuencia >1: primera vez en inicio + frecuencia
+            nextDue = addDaysIso(med.startDate, freqDays);
+          }
+        }
+      }
+      map[id] = { med, lastTaken:lastOverall, nextDue };
+    }
+    return map;
+  }
+
+  function getIntakeRecord(dateIso, medId, time, db){
+    const list = db.intakesByDate[dateIso] || [];
+    return list.find(r => r.medId === medId && r.time === time) || null;
+  }
+
+  function getTakenState(dateIso, medId, time, db){
+    const rec = getIntakeRecord(dateIso, medId, time, db);
+    return !!(rec && rec.taken);
+  }
+
+  function setTakenState(dateIso, medId, time, taken, db){
+    if(!db.intakesByDate) db.intakesByDate = {};
+    const list = db.intakesByDate[dateIso] || [];
+    const idx = list.findIndex(r => r.medId === medId && r.time === time);
+    if(idx === -1){
+      if(taken){
+        list.push({
+          medId,
+          time,
+          taken:true,
+          ts:new Date().toISOString()
+        });
+      }
+    }else{
+      list[idx].taken = taken;
+      list[idx].ts = new Date().toISOString();
+    }
+    db.intakesByDate[dateIso] = list;
+    saveData(db);
+  }
+
+  let db = loadData();
+
+  const params = new URLSearchParams(location.search);
+  const today = new Date();
+  const defaultIso = diso(today);
+  const dateIso = params.get('date') || defaultIso;
+
+  const $subtitle = document.getElementById('subtitle');
+  const $chipDate = document.getElementById('chip-date');
+  const $chipProg = document.getElementById('chip-prog');
+  const $chipTaken = document.getElementById('chip-taken');
+  const $btnBack = document.getElementById('btn-back');
+  const $btnReset = document.getElementById('btn-reset');
+  const $doseList = document.getElementById('dose-list');
+  const $progEmpty = document.getElementById('prog-empty');
+  const $prnList = document.getElementById('prn-list');
+  const $prnEmpty = document.getElementById('prn-empty');
+  const $debug = document.getElementById('debug-info');
+
+  function updateDebugInfo(){
+    const meds = db.meds || {};
+    const total = Object.keys(meds).length;
+    const conPauta = Object.values(meds).filter(m => m && m.active !== false && (m.freqDays || 0) > 0).length;
+    const demanda = Object.values(meds).filter(m => m && m.active !== false && (m.freqDays || 0) === 0).length;
+    $debug.textContent = `DEBUG · Medicamentos en memoria: ${total} · Con pauta: ${conPauta} · A demanda: ${demanda}`;
+  }
+
+  function updateHeaderStatic(){
+    $chipDate.textContent = 'Fecha: ' + formatDateHuman(dateIso);
+    $subtitle.textContent = 'Día ' + formatDateHuman(dateIso) + '. Marca si has tomado cada pastilla programada o a demanda.';
+  }
+
+  function updateHeaderCounts(){
+    const meds = db.meds || {};
+    let prog = 0;
+    let taken = 0;
+    for(const id in meds){
+      const med = meds[id];
+      if(!med || med.active === false) continue;
+      if(!isDueOnDate(med, dateIso, db)) continue;
+      const times = Array.isArray(med.times) && med.times.length ? med.times : [''];
+      times.forEach(time=>{
+        prog++;
+        if(getTakenState(dateIso, id, time || '', db)) taken++;
+      });
+    }
+    $chipProg.textContent = 'Programadas: ' + prog;
+    $chipTaken.textContent = 'Tomadas: ' + taken;
+  }
+
+  function renderScheduled(){
+    const meds = db.meds || {};
+    const pautaMap = computePautaMap(db);
+
+    const entries = Object.values(meds)
+      .filter(m => m && m.active !== false && (m.freqDays || 0) > 0 && isDueOnDate(m, dateIso, db))
+      .sort((a,b)=> (a.name || '').localeCompare(b.name || '','es',{sensitivity:'base'}));
+
+    $doseList.innerHTML = '';
+    if(!entries.length){
+      $progEmpty.style.display = 'block';
+      return;
+    }
+    $progEmpty.style.display = 'none';
+
+    entries.forEach(med=>{
+      const medId = med.id;
+      const times = Array.isArray(med.times) && med.times.length ? med.times : [''];
+
+      const item = document.createElement('div');
+      item.className = 'dose-item';
+
+      const label = document.createElement('div');
+      label.className = 'dose-label';
+
+      const title = document.createElement('div');
+      const medSpan = document.createElement('span');
+      medSpan.className = 'dose-med';
+      const dosePart = med.dose ? ' — ' + med.dose : '';
+      medSpan.textContent = (med.name || 'SIN NOMBRE') + dosePart;
+      title.appendChild(medSpan);
+      label.appendChild(title);
+
+      const extra = document.createElement('div');
+      extra.className = 'dose-extra';
+      const parts = [];
+      const freqDays = med.freqDays || 0;
+      parts.push('Frecuencia: ' + formatFreq(freqDays));
+      if(med.startDate){
+        parts.push('Inicio: ' + formatDateHuman(med.startDate));
+      }
+
+      const pauta = pautaMap[medId];
+      if(pauta && pauta.lastTaken){
+        parts.push('Última toma: ' + formatDateHuman(pauta.lastTaken));
+      }
+      if(pauta && pauta.nextDue){
+        const cmp = compareIso(dateIso, pauta.nextDue);
+        const nextHuman = formatDateHuman(pauta.nextDue);
+        let statusText;
+        if(cmp < 0){
+          const daysLeft = diffDays(dateIso, pauta.nextDue);
+          const leftText = daysLeft === 1 ? 'falta 1 día' : 'faltan ' + daysLeft + ' días';
+          statusText = 'Próxima estimada: ' + nextHuman + ' (' + leftText + ').';
+        }else if(cmp === 0){
+          statusText = 'Próxima estimada: ' + nextHuman + ' (toca este día).';
+        }else{
+          const delay = diffDays(pauta.nextDue, dateIso);
+          const delayText = delay === 1 ? '1 día de retraso' : delay + ' días de retraso';
+          statusText = 'Próxima estimada: ' + nextHuman + ' (' + delayText + ').';
+        }
+        parts.push(statusText);
+      }
+
+      extra.textContent = parts.join(' · ');
+      label.appendChild(extra);
+
+      const timesContainer = document.createElement('div');
+      timesContainer.style.marginTop = '4px';
+
+      times.forEach(time=>{
+        const row = document.createElement('div');
+        row.style.display = 'flex';
+        row.style.alignItems = 'center';
+        row.style.gap = '6px';
+        row.style.marginTop = '2px';
+
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        const timeKey = time || '';
+        chk.checked = getTakenState(dateIso, medId, timeKey, db);
+        chk.addEventListener('change', ()=>{
+          setTakenState(dateIso, medId, timeKey, chk.checked, db);
+          updateHeaderCounts();
+        });
+
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'dose-time';
+        timeSpan.textContent = timeKey || '—';
+
+        row.appendChild(chk);
+        row.appendChild(timeSpan);
+        timesContainer.appendChild(row);
+      });
+
+      label.appendChild(timesContainer);
+      item.appendChild(label);
+      $doseList.appendChild(item);
+    });
+  }
+
+  function renderPrn(){
+    const meds = db.meds || {};
+    const pautaMap = computePautaMap(db);
+    const entries = Object.values(meds)
+      .filter(m => m && m.active !== false && (m.freqDays || 0) === 0)
+      .sort((a,b)=> (a.name || '').localeCompare(b.name || '','es',{sensitivity:'base'}));
+
+    $prnList.innerHTML = '';
+    if(!entries.length){
+      $prnEmpty.style.display = 'block';
+      return;
+    }
+    $prnEmpty.style.display = 'none';
+
+    entries.forEach(med=>{
+      const medId = med.id;
+      const item = document.createElement('div');
+      item.className = 'dose-item';
+
+      const chkWrap = document.createElement('div');
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      const timeKey = 'PRN';
+      chk.checked = getTakenState(dateIso, medId, timeKey, db);
+      chk.addEventListener('change', ()=>{
+        setTakenState(dateIso, medId, timeKey, chk.checked, db);
+        updateHeaderCounts();
+      });
+      chkWrap.appendChild(chk);
+
+      const label = document.createElement('div');
+      label.className = 'dose-label';
+
+      const line = document.createElement('div');
+      const medSpan = document.createElement('span');
+      medSpan.className = 'dose-med';
+      const dosePart = med.dose ? ' — ' + med.dose : '';
+      medSpan.textContent = (med.name || 'SIN NOMBRE') + dosePart + ' (a demanda)';
+      line.appendChild(medSpan);
+
+      const extra = document.createElement('div');
+      extra.className = 'dose-extra';
+      const parts = ['Frecuencia: a demanda'];
+      const pauta = pautaMap[medId];
+      if(pauta && pauta.lastTaken){
+        parts.push('Última toma: ' + formatDateHuman(pauta.lastTaken));
+      }
+      if(med.notes){
+        parts.push(med.notes);
+      }
+      extra.textContent = parts.join(' · ');
+
+      label.appendChild(line);
+      label.appendChild(extra);
+
+      item.appendChild(chkWrap);
+      item.appendChild(label);
+      $prnList.appendChild(item);
+    });
+  }
+
+  $btnBack.addEventListener('click', ()=>{
+    window.location.href = 'pastillas_calendario.html?date=' + encodeURIComponent(dateIso);
+  });
+
+  $btnReset.addEventListener('click', ()=>{
+    if(!confirm('¿Borrar todos los registros de tomas de este día? (No afecta a las pautas de medicamentos)')) return;
+    if(db.intakesByDate && db.intakesByDate[dateIso]){
+      delete db.intakesByDate[dateIso];
+      saveData(db);
+      db = loadData();
+    }
+    renderScheduled();
+    renderPrn();
+    updateHeaderCounts();
+    updateDebugInfo();
+  });
+
+  updateHeaderStatic();
+  renderScheduled();
+  renderPrn();
+  updateHeaderCounts();
+  updateDebugInfo();
+})();
+</script>
+</body>
+</html>

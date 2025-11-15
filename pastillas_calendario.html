@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PASTILLAS — Calendario</title>
+  <style>
+    :root{
+      --bg:#0f1216;--fg:#e6e9ef;--muted:#9aa3af;--card:#171b21;--border:#2a3038;--accent:#4da3ff;--accent-2:#36d399;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--fg);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Arial,sans-serif
+    }
+    .wrap{max-width:1100px;margin:24px auto;padding:0 16px}
+    h1{font-size:1.3rem;margin:0 0 4px}
+    .sub{color:var(--muted);margin:0 0 16px;font-size:.9rem}
+
+    .top-row{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+      margin-bottom:10px;
+      flex-wrap:wrap;
+    }
+    .link-btn{
+      font-size:.85rem;
+      border-radius:999px;
+      border:1px solid var(--border);
+      padding:6px 10px;
+      text-decoration:none;
+      color:var(--fg);
+      background:#0c0f13;
+    }
+    .link-btn:hover{border-color:var(--accent)}
+
+    .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+    .month{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:8px}
+    .month h2{font-size:.95rem;margin:0 0 6px;color:var(--muted);font-weight:600}
+    .wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px;color:var(--muted);font-size:.75rem}
+    .days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+    .d{
+      position:relative;
+      border:1px solid var(--border);
+      border-radius:8px;
+      padding:6px 0;
+      text-align:center;
+      cursor:pointer;
+      user-select:none;
+      font-variant-numeric:tabular-nums;
+      font-size:.85rem;
+      background:#10141b;
+    }
+    .d.blank{visibility:hidden}
+    .d:hover{border-color:var(--accent)}
+    .d.sel{outline:2px solid var(--accent);outline-offset:-2px;background:#0c0f13}
+    .day-dot{
+      position:absolute;
+      right:4px;
+      top:4px;
+      width:6px;
+      height:6px;
+      border-radius:50%;
+      background:var(--accent-2);
+      box-shadow:0 0 0 3px rgba(54,211,153,.16);
+    }
+    .day-dot.pending{
+      background:var(--accent);
+      box-shadow:0 0 0 3px rgba(77,163,255,.18);
+    }
+
+    .panel{
+      position:sticky;
+      bottom:10px;
+      margin-top:16px;
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:12px;
+    }
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .chip{
+      border:1px solid var(--border);
+      border-radius:999px;
+      padding:6px 10px;
+      color:var(--muted);
+      font-size:.85rem;
+    }
+    button{
+      background:#0c0f13;
+      color:var(--fg);
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:8px 12px;
+      cursor:pointer;
+      font-size:.9rem;
+    }
+    button:hover{border-color:var(--accent)}
+    button:disabled{opacity:.4;cursor:default}
+    .right{margin-left:auto}
+
+    .summary{
+      margin-top:10px;
+      padding:10px;
+      border:1px dashed var(--border);
+      border-radius:10px;
+      display:flex;
+      gap:12px;
+      align-items:center;
+    }
+    .dot{
+      width:10px;
+      height:10px;
+      border-radius:50%;
+      background:var(--accent);
+      box-shadow:0 0 0 4px rgba(77,163,255,.15);
+    }
+    .summary-text{font-size:.88rem}
+
+    @media (max-width:980px){.grid{grid-template-columns:repeat(3,1fr)}}
+    @media (max-width:740px){.grid{grid-template-columns:repeat(2,1fr)}}
+    @media (max-width:520px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-row">
+      <div>
+        <h1>PASTILLAS — Calendario</h1>
+        <p class="sub">
+          Selecciona un <strong>día</strong> para registrar si has tomado tus pastillas.
+          Configura la medicación en la pantalla de <strong>Medicamentos</strong>.
+        </p>
+      </div>
+      <a href="pastillas_meds.html" class="link-btn">⚙️ Medicamentos</a>
+    </div>
+
+    <div id="calendar" class="grid" aria-label="Calendario anual"></div>
+
+    <div class="panel" aria-live="polite" aria-atomic="true">
+      <div class="row">
+        <span class="chip" id="chip-date">Fecha: —</span>
+        <span class="chip" id="chip-prog">Programadas: —</span>
+        <span class="chip" id="chip-taken">Tomadas: —</span>
+        <button id="btn-open-day" class="right" title="Abrir detalle del día" disabled>Abrir día ▶</button>
+      </div>
+      <div class="summary">
+        <div class="dot" aria-hidden="true"></div>
+        <div class="summary-text">
+          <div id="sum-title"><strong>Selecciona un día del calendario.</strong></div>
+          <div id="sum-detail" class="sub">
+            Haz clic en un día para ver sus tomas programadas y marcarlas como tomadas.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'MEDAPP_DATA_V4';
+
+  function loadData(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return { meds:{}, intakesByDate:{} };
+      const data = JSON.parse(raw);
+      if(!data.meds) data.meds = {};
+      if(!data.intakesByDate) data.intakesByDate = {};
+      return data;
+    }catch(e){
+      return { meds:{}, intakesByDate:{} };
+    }
+  }
+
+  function diso(d){
+    const y = d.getFullYear();
+    const m = String(d.getMonth()+1).padStart(2,'0');
+    const dd = String(d.getDate()).padStart(2,'0');
+    return `${y}-${m}-${dd}`;
+  }
+
+  function parseIso(iso){
+    const parts = (iso || '').split('-').map(Number);
+    if(parts.length !== 3 || isNaN(parts[0])) return new Date();
+    return new Date(parts[0], parts[1]-1, parts[2]);
+  }
+
+  function diffDays(aIso, bIso){
+    const a = parseIso(aIso);
+    const b = parseIso(bIso);
+    const ms = b - a;
+    return Math.round(ms / 86400000);
+  }
+
+  function compareIso(a, b){
+    if(a < b) return -1;
+    if(a > b) return 1;
+    return 0;
+  }
+
+  function addDaysIso(iso, days){
+    const d = parseIso(iso);
+    d.setDate(d.getDate() + days);
+    return diso(d);
+  }
+
+  function formatHuman(iso){
+    const d = parseIso(iso);
+    const dd = String(d.getDate()).padStart(2,'0');
+    const mm = String(d.getMonth()+1).padStart(2,'0');
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+
+  // Última toma (taken=true) ON o ANTES de dateIso, respetando startDate
+  function lastTakenOnOrBefore(dateIso, med, db){
+    const intakes = db.intakesByDate || {};
+    const medId = med.id;
+    if(!medId) return null;
+    const start = med.startDate || null;
+    let best = null;
+    for(const [d, list] of Object.entries(intakes)){
+      if(compareIso(d, dateIso) > 0) continue;        // después del día consultado
+      if(start && compareIso(d, start) < 0) continue; // antes del inicio de la pauta
+      for(const rec of list){
+        if(!rec.taken) continue;
+        if(rec.medId !== medId) continue;
+        if(!best || compareIso(d, best) > 0){
+          best = d;
+        }
+      }
+    }
+    return best;
+  }
+
+  // ¿Debe aparecer este medicamento como "programado" en dateIso?
+  // Regla:
+  // - freq=1 → desde startDate aparece todos los días (si no hay tomas registradas).
+  // - freq>1 → primera vez aparece en startDate+freq si nunca se ha tomado.
+  // - Una vez registrado al menos una toma, usa última toma + freq.
+  function isDueOnDate(med, dateIso, db){
+    const freqDays = med.freqDays || 0;
+    if(freqDays <= 0) return false;
+    const start = med.startDate || null;
+    if(!start) return false;
+    if(compareIso(dateIso, start) < 0) return false;
+
+    const last = lastTakenOnOrBefore(dateIso, med, db);
+
+    if(!last){
+      if(freqDays === 1){
+        // Diario: desde la fecha de inicio
+        return compareIso(dateIso, start) >= 0;
+      }else{
+        // Frecuencia >1: primera dosis "pendiente" a partir de start+freq
+        const firstDue = addDaysIso(start, freqDays);
+        return compareIso(dateIso, firstDue) >= 0;
+      }
+    }
+
+    // El mismo día de la última toma sigue apareciendo (para ver el check).
+    if(compareIso(dateIso, last) === 0) return true;
+
+    const nextDue = addDaysIso(last, freqDays);
+    // Desde la fecha en que toca y mientras no haya nueva toma, aparece siempre.
+    return compareIso(dateIso, nextDue) >= 0;
+  }
+
+  function getDailySchedule(dateIso, db){
+    const scheduled = [];
+    const meds = db.meds || {};
+    for(const id in meds){
+      const med = meds[id];
+      if(!med || med.active === false) continue;
+      if(!isDueOnDate(med, dateIso, db)) continue;
+      const times = Array.isArray(med.times) && med.times.length ? med.times : [''];
+      times.forEach(t=>{
+        scheduled.push({ medId:id, med, time:t });
+      });
+    }
+    return scheduled;
+  }
+
+  function getIntakeRecord(dateIso, medId, time, db){
+    const list = db.intakesByDate[dateIso] || [];
+    return list.find(r => r.medId === medId && r.time === time) || null;
+  }
+
+  function getTakenState(dateIso, medId, time, db){
+    const rec = getIntakeRecord(dateIso, medId, time, db);
+    return !!(rec && rec.taken);
+  }
+
+  const db = loadData();
+
+  const params = new URLSearchParams(location.search);
+  const preDateIso = params.get('date');
+
+  const $cal = document.getElementById('calendar');
+  const $chipDate = document.getElementById('chip-date');
+  const $chipProg = document.getElementById('chip-prog');
+  const $chipTaken = document.getElementById('chip-taken');
+  const $btnOpenDay = document.getElementById('btn-open-day');
+  const $sumTitle = document.getElementById('sum-title');
+  const $sumDetail = document.getElementById('sum-detail');
+
+  const today = new Date();
+  const TODAY_ISO = diso(today);
+  const YEAR = today.getFullYear();
+  const MONTH_NAMES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const WEEK = ['L','M','X','J','V','S','D'];
+
+  let selectedIso = null;
+
+  function clearSelectedDay(){
+    document.querySelectorAll('.d.sel').forEach(el => el.classList.remove('sel'));
+  }
+
+  function updatePanel(){
+    if(!selectedIso){
+      $chipDate.textContent = 'Fecha: —';
+      $chipProg.textContent = 'Programadas: —';
+      $chipTaken.textContent = 'Tomadas: —';
+      $btnOpenDay.disabled = true;
+      $sumTitle.innerHTML = '<strong>Selecciona un día del calendario.</strong>';
+      $sumDetail.textContent = 'Haz clic en un día para ver sus tomas programadas y marcarlas como tomadas.';
+      return;
+    }
+    const sched = getDailySchedule(selectedIso, db);
+    const prog = sched.length;
+    let taken = 0;
+    sched.forEach(s=>{
+      if(getTakenState(selectedIso, s.medId, s.time, db)) taken++;
+    });
+
+    $chipDate.textContent = 'Fecha: ' + formatHuman(selectedIso);
+    $chipProg.textContent = 'Programadas: ' + prog;
+    $chipTaken.textContent = 'Tomadas: ' + taken;
+    $btnOpenDay.disabled = false;
+
+    $sumTitle.innerHTML = '<strong>Día ' + formatHuman(selectedIso) + '</strong>';
+    if(prog === 0){
+      $sumDetail.textContent = 'No hay tomas programadas según las pautas definidas. Aun así puedes registrar medicamentos a demanda en la pantalla del día.';
+    }else if(taken === prog){
+      $sumDetail.textContent = 'Todas las tomas programadas para este día están marcadas como tomadas.';
+    }else{
+      $sumDetail.textContent = 'Hay ' + prog + ' tomas programadas; ' + taken + ' marcadas como tomadas.';
+    }
+  }
+
+  function renderYear(){
+    for(let m=0; m<12; m++){
+      const box = document.createElement('section');
+      box.className = 'month';
+
+      const h2 = document.createElement('h2');
+      h2.textContent = `${MONTH_NAMES[m]} ${YEAR}`;
+      box.appendChild(h2);
+
+      const wk = document.createElement('div');
+      wk.className = 'wk';
+      WEEK.forEach(w=>{
+        const s = document.createElement('div');
+        s.textContent = w;
+        wk.appendChild(s);
+      });
+      box.appendChild(wk);
+
+      const days = document.createElement('div');
+      days.className = 'days';
+
+      const first = new Date(YEAR, m, 1);
+      let offset = (first.getDay()+6) % 7;
+      for(let i=0;i<offset;i++){
+        const b = document.createElement('div');
+        b.className = 'd blank';
+        days.appendChild(b);
+      }
+
+      const lastDay = new Date(YEAR, m+1, 0).getDate();
+      for(let d=1; d<=lastDay; d++){
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'd';
+        btn.textContent = String(d).padStart(2,'0');
+        const dateObj = new Date(YEAR, m, d);
+        const dateIso = diso(dateObj);
+        btn.dataset.dateIso = dateIso;
+
+        const sched = getDailySchedule(dateIso, db);
+        const prog = sched.length;
+        let taken = 0;
+        sched.forEach(s=>{
+          if(getTakenState(dateIso, s.medId, s.time, db)) taken++;
+        });
+        const anyIntake = (db.intakesByDate[dateIso] || []).length > 0;
+
+        if(prog>0 || anyIntake){
+          const dot = document.createElement('span');
+          dot.className = 'day-dot';
+          if(prog>0 && taken<prog && dateIso <= TODAY_ISO){
+            dot.classList.add('pending');
+          }
+          btn.appendChild(dot);
+        }
+
+        btn.addEventListener('click', ()=>{
+          clearSelectedDay();
+          btn.classList.add('sel');
+          selectedIso = dateIso;
+          updatePanel();
+        });
+
+        days.appendChild(btn);
+      }
+
+      box.appendChild(days);
+      $cal.appendChild(box);
+    }
+
+    const initialIso = preDateIso || TODAY_ISO;
+    const initialBtn = document.querySelector('button.d[data-date-iso="'+initialIso+'"]');
+    if(initialBtn){
+      initialBtn.classList.add('sel');
+      selectedIso = initialIso;
+      updatePanel();
+    }
+  }
+
+  $btnOpenDay.addEventListener('click', ()=>{
+    if(!selectedIso) return;
+    window.location.href = 'pastillas_dia.html?date=' + encodeURIComponent(selectedIso);
+  });
+
+  renderYear();
+  updatePanel();
+})();
+</script>
+</body>
+</html>

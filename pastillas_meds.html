@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PASTILLAS — Medicamentos</title>
+  <style>
+    :root{
+      --bg:#0f1216;--fg:#e6e9ef;--muted:#9aa3af;--card:#171b21;--border:#2a3038;--accent:#4da3ff;--accent-2:#36d399;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--fg);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Arial,sans-serif
+    }
+    .wrap{max-width:900px;margin:24px auto;padding:0 16px}
+    h1{font-size:1.3rem;margin:0 0 4px}
+    .sub{color:var(--muted);margin:0 0 16px;font-size:.9rem}
+
+    .top-row{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+      margin-bottom:10px;
+      flex-wrap:wrap;
+    }
+    .link-btn{
+      font-size:.85rem;
+      border-radius:999px;
+      border:1px solid var(--border);
+      padding:6px 10px;
+      text-decoration:none;
+      color:var(--fg);
+      background:#0c0f13;
+    }
+    .link-btn:hover{border-color:var(--accent)}
+
+    .panel{
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:12px;
+      margin-bottom:14px;
+    }
+
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .chip{
+      border:1px solid var(--border);
+      border-radius:999px;
+      padding:4px 9px;
+      color:var(--muted);
+      font-size:.8rem;
+    }
+
+    label{display:block;font-size:.85rem;margin:8px 0 4px}
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    textarea,
+    select{
+      width:100%;
+      padding:7px 9px;
+      border-radius:8px;
+      border:1px solid var(--border);
+      background:#10141b;
+      color:var(--fg);
+      font-size:.9rem;
+    }
+    textarea{min-height:60px;resize:vertical}
+
+    .grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    @media(max-width:640px){
+      .grid-2,.grid-3{grid-template-columns:1fr}
+    }
+
+    button{
+      background:#0c0f13;
+      color:var(--fg);
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:8px 12px;
+      cursor:pointer;
+      font-size:.9rem;
+    }
+    button:hover{border-color:var(--accent)}
+    button.small{padding:4px 8px;font-size:.8rem}
+    button.danger{border-color:#f97373;color:#fecaca;background:transparent}
+    button.secondary{background:transparent}
+    button:disabled{opacity:.4;cursor:default}
+
+    .med-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+    .med-item{
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:8px 10px;
+      background:#10141b;
+      font-size:.9rem;
+      display:flex;
+      gap:8px;
+      align-items:flex-start;
+    }
+    .med-main{flex:1}
+    .med-name{font-weight:600}
+    .med-tags{font-size:.8rem;color:var(--muted);margin-top:2px}
+    .med-notes{font-size:.8rem;color:var(--muted);margin-top:4px}
+    .med-actions{display:flex;flex-direction:column;gap:4px}
+    .badge{
+      display:inline-block;
+      padding:2px 6px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      font-size:.75rem;
+      color:var(--muted);
+      margin-left:4px;
+    }
+    .small-info{font-size:.8rem;color:var(--muted);margin-top:4px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-row">
+      <div>
+        <h1>PASTILLAS — Medicamentos</h1>
+        <p class="sub">
+          Define aquí tu lista de medicamentos (pauta, frecuencia, horarios).  
+          Esta lista se usa en el calendario y en la pantalla de día.
+        </p>
+      </div>
+      <a href="pastillas_calendario.html" class="link-btn">← Volver al calendario</a>
+    </div>
+
+    <!-- Panel JSON -->
+    <div class="panel">
+      <div class="row" style="margin-bottom:6px;">
+        <button id="btn-load-json" class="secondary">📂 Cargar lista (JSON)</button>
+        <button id="btn-save-json">💾 Guardar lista (JSON)</button>
+        <span class="chip" id="chip-count">Medicamentos: 0</span>
+      </div>
+      <div class="small-info" id="json-info">
+        Ningún archivo JSON usado todavía.
+      </div>
+      <input type="file" id="file-json" accept="application/json" style="display:none;">
+    </div>
+
+    <!-- Formulario medicamento -->
+    <div class="panel">
+      <h2 style="font-size:1rem;margin:0 0 8px;">Añadir / editar medicamento</h2>
+
+      <div class="grid-2">
+        <div>
+          <label for="med-name">Nombre del medicamento</label>
+          <input type="text" id="med-name" placeholder="Ej: HIDROFEROL" autocomplete="off">
+        </div>
+        <div>
+          <label for="med-dose">Dosis / cantidad</label>
+          <input type="text" id="med-dose" placeholder="Ej: 1 comprimido, 20 gotas">
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div>
+          <label for="med-freq-days">Frecuencia (días)</label>
+          <input type="number" id="med-freq-days" min="0" step="1" value="0">
+          <div class="small-info">
+            0 = a demanda · 1 = diario · N = cada N días.
+          </div>
+        </div>
+        <div>
+          <label for="med-times">Horas del día</label>
+          <input type="text" id="med-times" placeholder="Ej: 08:00, 20:00">
+          <div class="small-info">
+            Varios horarios separados por comas o punto y coma.
+          </div>
+        </div>
+        <div>
+          <label for="med-start">Fecha de inicio de la pauta</label>
+          <!-- TYPE=DATE para recuperar el mini calendario del navegador -->
+          <input type="date" id="med-start">
+          <div class="small-info">
+            Obligatorio si la frecuencia &gt; 0. Usa el mini calendario.
+          </div>
+        </div>
+      </div>
+
+      <label for="med-notes">Notas (opcional)</label>
+      <textarea id="med-notes" placeholder="Ej: Tomar con comida, no mezclar con alcohol"></textarea>
+
+      <div class="row" style="margin-top:10px;">
+        <button id="btn-add">➕ Guardar medicamento</button>
+        <button id="btn-clear" class="secondary small">Limpiar formulario</button>
+        <button id="btn-delete" class="danger small" disabled>Eliminar seleccionado</button>
+        <span class="small-info" id="form-mode" style="margin-left:auto;">
+          Modo: alta de nuevo medicamento.
+        </span>
+      </div>
+
+      <input type="hidden" id="med-id">
+    </div>
+
+    <!-- Lista de medicamentos -->
+    <div class="panel">
+      <h2 style="font-size:1rem;margin:0 0 4px;">Lista de medicamentos</h2>
+      <p class="sub" style="margin-top:0;">
+        Haz clic en <strong>Editar</strong> para modificar uno existente.  
+        Todo lo que veas aquí se guarda automáticamente en la “memoria” de la aplicación.
+      </p>
+
+      <div id="med-list" class="med-list"></div>
+      <div id="med-empty" class="small-info">Todavía no hay medicamentos definidos.</div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'MEDAPP_DATA_V4';
+  const LAST_FILE_KEY = 'MEDAPP_LAST_FILE';
+
+  function loadData(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return { meds:{}, intakesByDate:{} };
+      const data = JSON.parse(raw);
+      if(!data.meds) data.meds = {};
+      if(!data.intakesByDate) data.intakesByDate = {};
+      return data;
+    }catch(e){
+      return { meds:{}, intakesByDate:{} };
+    }
+  }
+
+  function saveData(data){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  function ensureId(med, fallback){
+    if(med.id) return med.id;
+    return fallback || ('med_' + Date.now() + '_' + Math.random().toString(36).slice(2,7));
+  }
+
+  function parseTimes(str){
+    if(!str) return [];
+    return str
+      .split(/[,;]+/)
+      .map(s=>s.trim())
+      .filter(Boolean);
+  }
+
+  function timesToString(times){
+    if(!Array.isArray(times) || !times.length) return '';
+    return times.join(', ');
+  }
+
+  function formatFreq(freqDays){
+    const n = Number(freqDays)||0;
+    if(n<=0) return 'A demanda';
+    if(n===1) return 'Cada día';
+    return 'Cada ' + n + ' días';
+  }
+
+  function formatStartDate(iso){
+    if(!iso) return 'Sin inicio';
+    const d = new Date(iso);
+    if(Number.isNaN(d.getTime())) return iso;
+    const dd = String(d.getDate()).padStart(2,'0');
+    const mm = String(d.getMonth()+1).padStart(2,'0');
+    const yyyy = d.getFullYear();
+    return dd + '/' + mm + '/' + yyyy;
+  }
+
+  let db = loadData();
+  let editingId = null;
+
+  const $chipCount = document.getElementById('chip-count');
+  const $jsonInfo = document.getElementById('json-info');
+  const $fileJson = document.getElementById('file-json');
+  const $btnLoadJson = document.getElementById('btn-load-json');
+  const $btnSaveJson = document.getElementById('btn-save-json');
+
+  const $medName = document.getElementById('med-name');
+  const $medDose = document.getElementById('med-dose');
+  const $medFreqDays = document.getElementById('med-freq-days');
+  const $medTimes = document.getElementById('med-times');
+  const $medStart = document.getElementById('med-start');
+  const $medNotes = document.getElementById('med-notes');
+  const $medId = document.getElementById('med-id');
+
+  const $btnAdd = document.getElementById('btn-add');
+  const $btnClear = document.getElementById('btn-clear');
+  const $btnDelete = document.getElementById('btn-delete');
+  const $formMode = document.getElementById('form-mode');
+
+  const $medList = document.getElementById('med-list');
+  const $medEmpty = document.getElementById('med-empty');
+
+  // Mostrar último archivo usado
+  const lastFile = localStorage.getItem(LAST_FILE_KEY);
+  if(lastFile){
+    $jsonInfo.textContent = 'Último archivo JSON usado: ' + lastFile;
+  }
+
+  function updateCount(){
+    const meds = db.meds || {};
+    const total = Object.keys(meds).length;
+    $chipCount.textContent = 'Medicamentos: ' + total;
+  }
+
+  function clearForm(){
+    editingId = null;
+    $medId.value = '';
+    $medName.value = '';
+    $medDose.value = '';
+    $medFreqDays.value = '0';
+    $medTimes.value = '';
+    $medStart.value = '';
+    $medNotes.value = '';
+    $btnDelete.disabled = true;
+    $formMode.textContent = 'Modo: alta de nuevo medicamento.';
+  }
+
+  function fillFormFromMed(med){
+    editingId = med.id;
+    $medId.value = med.id;
+    $medName.value = med.name || '';
+    $medDose.value = med.dose || '';
+    $medFreqDays.value = (med.freqDays!=null ? med.freqDays : 0);
+    $medTimes.value = timesToString(med.times);
+    $medStart.value = med.startDate || '';
+    $medNotes.value = med.notes || '';
+    $btnDelete.disabled = false;
+    $formMode.textContent = 'Modo: edición de "' + (med.name || 'MEDICAMENTO') + '".';
+  }
+
+  function renderList(){
+    const meds = db.meds || {};
+    const entries = Object.values(meds)
+      .filter(m => m && m.active !== false)
+      .sort((a,b)=> (a.name||'').localeCompare(b.name||'','es',{sensitivity:'base'}));
+
+    $medList.innerHTML = '';
+    if(!entries.length){
+      $medEmpty.style.display = 'block';
+    }else{
+      $medEmpty.style.display = 'none';
+    }
+
+    entries.forEach(med=>{
+      const item = document.createElement('div');
+      item.className = 'med-item';
+
+      const main = document.createElement('div');
+      main.className = 'med-main';
+
+      const nameLine = document.createElement('div');
+      const spanName = document.createElement('span');
+      spanName.className = 'med-name';
+      spanName.textContent = med.name || 'SIN NOMBRE';
+
+      const spanDose = document.createElement('span');
+      spanDose.className = 'badge';
+      spanDose.textContent = med.dose ? med.dose : 'Sin dosis';
+
+      const spanFreq = document.createElement('span');
+      spanFreq.className = 'badge';
+      spanFreq.textContent = formatFreq(med.freqDays);
+
+      nameLine.appendChild(spanName);
+      nameLine.appendChild(spanDose);
+      nameLine.appendChild(spanFreq);
+
+      main.appendChild(nameLine);
+
+      const tags = document.createElement('div');
+      tags.className = 'med-tags';
+      const timesStr = timesToString(med.times);
+      const startStr = formatStartDate(med.startDate);
+      const parts = [];
+      if(timesStr) parts.push('Horas: ' + timesStr);
+      if(med.freqDays>0) parts.push('Inicio pauta: ' + startStr);
+      tags.textContent = parts.join(' · ');
+      main.appendChild(tags);
+
+      if(med.notes){
+        const notes = document.createElement('div');
+        notes.className = 'med-notes';
+        notes.textContent = med.notes;
+        main.appendChild(notes);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'med-actions';
+
+      const btnEdit = document.createElement('button');
+      btnEdit.type = 'button';
+      btnEdit.className = 'small secondary';
+      btnEdit.textContent = 'Editar';
+      btnEdit.addEventListener('click', ()=>{
+        fillFormFromMed(med);
+        window.scrollTo({top:0,behavior:'smooth'});
+      });
+
+      const btnDisable = document.createElement('button');
+      btnDisable.type = 'button';
+      btnDisable.className = 'small danger';
+      btnDisable.textContent = 'Eliminar';
+      btnDisable.addEventListener('click', ()=>{
+        if(!confirm('¿Eliminar este medicamento de la lista? (No borra el histórico de tomas)')) return;
+        delete db.meds[med.id];
+        saveData(db);
+        renderList();
+        updateCount();
+        if(editingId === med.id) clearForm();
+      });
+
+      actions.appendChild(btnEdit);
+      actions.appendChild(btnDisable);
+
+      item.appendChild(main);
+      item.appendChild(actions);
+      $medList.appendChild(item);
+    });
+
+    updateCount();
+  }
+
+  $btnAdd.addEventListener('click', ()=>{
+    const name = $medName.value.trim();
+    if(!name){
+      alert('Indica al menos el nombre del medicamento.');
+      return;
+    }
+    const dose = $medDose.value.trim();
+    const freqDays = parseInt($medFreqDays.value,10) || 0;
+    const times = parseTimes($medTimes.value);
+    const startDate = $medStart.value || '';
+    const notes = $medNotes.value.trim();
+
+    if(freqDays > 0 && !startDate){
+      alert('Para una frecuencia mayor que 0 es obligatorio indicar la fecha de inicio de la pauta.');
+      return;
+    }
+
+    if(freqDays === 0){
+      // A demanda: no forzamos fecha ni horas
+    }
+
+    const meds = db.meds || (db.meds = {});
+
+    let id = editingId || $medId.value;
+    if(!id){
+      id = 'med_' + Date.now() + '_' + Math.random().toString(36).slice(2,7);
+    }
+
+    meds[id] = {
+      id,
+      name,
+      dose,
+      freqDays,
+      times,
+      startDate,
+      notes,
+      active:true
+    };
+
+    db.meds = meds;
+    saveData(db);
+    renderList();
+    clearForm();
+  });
+
+  $btnClear.addEventListener('click', (ev)=>{
+    ev.preventDefault();
+    clearForm();
+  });
+
+  $btnDelete.addEventListener('click', ()=>{
+    if(!editingId) return;
+    if(!confirm('¿Eliminar el medicamento actualmente seleccionado?')) return;
+    delete db.meds[editingId];
+    saveData(db);
+    renderList();
+    clearForm();
+  });
+
+  // JSON: cargar
+  $btnLoadJson.addEventListener('click', ()=>{
+    $fileJson.click();
+  });
+
+  $fileJson.addEventListener('change', (ev)=>{
+    const file = ev.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (e)=>{
+      try{
+        const text = e.target.result;
+        const obj = JSON.parse(text);
+
+        const newDb = { meds:{}, intakesByDate:{} };
+
+        if(Array.isArray(obj)){
+          // Formato lista simple
+          obj.forEach(m=>{
+            if(!m) return;
+            const id = ensureId(m);
+            m.id = id;
+            newDb.meds[id] = m;
+          });
+        }else if(obj.meds){
+          // Formato {meds:{...}, intakesByDate:{...}}
+          for(const [k,v] of Object.entries(obj.meds)){
+            if(!v) continue;
+            const id = ensureId(v,k);
+            v.id = id;
+            newDb.meds[id] = v;
+          }
+          if(obj.intakesByDate) newDb.intakesByDate = obj.intakesByDate;
+        }else{
+          // Formato {id:{...}}
+          for(const [k,v] of Object.entries(obj)){
+            if(!v) continue;
+            const id = ensureId(v,k);
+            v.id = id;
+            newDb.meds[id] = v;
+          }
+        }
+
+        db = newDb;
+        saveData(db);
+        renderList();
+        clearForm();
+        localStorage.setItem(LAST_FILE_KEY, file.name);
+        $jsonInfo.textContent = 'Archivo cargado: ' + file.name;
+      }catch(err){
+        console.error(err);
+        alert('Error al leer el archivo JSON. Verifica que el formato es correcto.');
+      }finally{
+        $fileJson.value = '';
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  // JSON: guardar
+  $btnSaveJson.addEventListener('click', ()=>{
+    const payload = {
+      meds: db.meds || {},
+      intakesByDate: db.intakesByDate || {}
+    };
+    const json = JSON.stringify(payload, null, 2);
+    const blob = new Blob([json], {type:'application/json'});
+
+    const defaultName = localStorage.getItem(LAST_FILE_KEY) || 'pastillas_meds.json';
+    const fileName = prompt('Nombre de archivo para guardar la lista (JSON):', defaultName) || defaultName;
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+
+    localStorage.setItem(LAST_FILE_KEY, fileName);
+    $jsonInfo.textContent = 'Archivo guardado: ' + fileName;
+  });
+
+  // Inicializar
+  renderList();
+  clearForm();
+})();
+</script>
+</body>
+</html>
